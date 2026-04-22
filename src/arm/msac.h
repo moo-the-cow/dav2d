@@ -28,16 +28,21 @@
 #ifndef DAV2D_SRC_ARM_MSAC_H
 #define DAV2D_SRC_ARM_MSAC_H
 
-unsigned dav2d_msac_decode_symbol_adapt4_neon(MsacContext *s, uint16_t *cdf,
-                                              size_t n_symbols);
-unsigned dav2d_msac_decode_symbol_adapt8_neon(MsacContext *s, uint16_t *cdf,
-                                              size_t n_symbols);
-unsigned dav2d_msac_decode_hi_tok_neon(MsacContext *s, uint16_t *cdf);
 unsigned dav2d_msac_decode_bool_adapt_neon(MsacContext *s, uint16_t *cdf);
-unsigned dav2d_msac_decode_bool_equi_neon(MsacContext *s);
-unsigned dav2d_msac_decode_bool_neon(MsacContext *s, unsigned f);
+unsigned dav2d_msac_decode_bool_bypass_neon(MsacContext *s);
+unsigned dav2d_msac_decode_bools_bypass_neon(MsacContext *s, unsigned n_bits);
+unsigned dav2d_msac_decode_unary_bypass_neon(MsacContext *s, unsigned max_bits);
 
-#if defined(__ARM_NEON) || defined(__APPLE__) || defined(_WIN32) || ARCH_AARCH64
+static inline unsigned dav2d_msac_decode_unary_bypass21_neon(MsacContext *s) {
+  return dav2d_msac_decode_unary_bypass_neon(s, 21);
+}
+
+#if ARCH_AARCH64
+#define dav2d_msac_decode_bool_adapt     dav2d_msac_decode_bool_adapt_neon
+#define dav2d_msac_decode_bool_bypass    dav2d_msac_decode_bool_bypass_neon
+#define dav2d_msac_decode_bools_bypass   dav2d_msac_decode_bools_bypass_neon
+#define dav2d_msac_decode_unary_bypass6  dav2d_msac_decode_unary_bypass_neon
+#define dav2d_msac_decode_unary_bypass21  dav2d_msac_decode_unary_bypass21_neon
 #endif
 
 #endif /* DAV2D_SRC_ARM_MSAC_H */
