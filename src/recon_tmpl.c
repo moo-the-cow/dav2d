@@ -2466,11 +2466,11 @@ static int recon_b_luma_tx(Dav2dTaskContext *const t, DB_ONLY(const int depth)
         txtp = DCT_DCT;
         eob = -1;
         stx = 0;
-        if (t->frame_thread.pass != 2) {
+        if (t->task_thread.pass & PASS_ENTROPY) {
             dav2d_memset_pow2[t_dim->lw](&t->a->lcoef[bx4], cf_ctx);
             dav2d_memset_pow2[t_dim->lh](&t->l.lcoef[by4], cf_ctx);
         }
-    } else if (t->frame_thread.pass == 2) {
+    } else if (!(t->task_thread.pass & PASS_ENTROPY)) {
         cf = ts->frame_thread[1].cf;
         ts->frame_thread[1].cf += imin(tw, 32) * imin(th, 32);
         const struct CodedBlockInfo *const cbi =
@@ -2926,7 +2926,7 @@ static inline void cfl(Dav2dTaskContext *const t, const Av2Block *const b,
     const int ctw4 = imin(t_dim->w, (f->bw - t->cbx + ss_hor) >> ss_hor);
     const int cth4 = imin(t_dim->h, (f->bh - t->cby + ss_ver) >> ss_ver);
     const int ctw = t_dim->w * 4, cth = t_dim->h * 4;
-    const int filter_type = f->c->seq_hdr->cfl_ds_filter_index;
+    const int filter_type = f->seq_hdr->cfl_ds_filter_index;
     pixel *const ysrc = ((pixel *) f->cur.p.data[0]) +
         (t->cby * PXSTRIDE(ystride) + t->cbx) * 4;
     pixel *const ytop_sb_edge = !is_top_sb_edge ? NULL :
@@ -3271,8 +3271,8 @@ int bytefn(dav2d_recon_b)(Dav2dTaskContext *const t, DB_ONLY(const int depth)
     } else if (b->pal_sz) {
         const uint8_t *pal_idx;
         const pixel *pal;
-        if (t->frame_thread.pass) {
-            const int p = t->frame_thread.pass & 1;
+        if (t->task_thread.pass != PASS_ALL) {
+            const int p = !!(t->task_thread.pass & PASS_ENTROPY);
             assert(ts->frame_thread[p].pal_idx);
             pal_idx = ts->frame_thread[p].pal_idx;
             ts->frame_thread[p].pal_idx += bw4 * bh4 * 8;
@@ -3508,7 +3508,7 @@ chroma: {}
         b->uv_mode = wide_angle_remap(uv_t_dim, b->uv_mode, &angle, 0);
 
     if (cbs_stage[0] != BS_INVALID) {
-        if (t->frame_thread.pass == 2) {
+        if (!(t->task_thread.pass & PASS_ENTROPY)) {
             if (!skip_txfm) {
                 uint16_t /*enum TxfmType*/ (*const txtp)[2] = t->chroma_txtp;
                 int16_t (*const uv_eob)[2] = t->chroma_eob;
@@ -3601,24 +3601,54 @@ chroma: {}
         }
     } else if (cbs != lbs && imin(bw4, bh4) < 16) {
         // sub8x8 coding
-        const refmvs_block *r = &t->rt.r[(t->cby & 63) * 128 + (t->cbx & 127)];
-        ptrdiff_t uvoff = uvdstoff;
-        for (int y = 0; y < ch4; y++, r += 128,
-             uvoff += 4 * PXSTRIDE(stride) >> ss_ver)
-        {
-            for (int x = 0; x < cw4; x++) {
-                // grab ref/MV from spatial refmvs
-                const refmvs_block *const r2 = &r[x];
-                if (r2->ox4 || r2->oy4) continue;
-                const int ref = r2->ref.ref[0];
-                const union mv mv = r2->mf & 2 ? r2->lmv[0] : r2->mv[0];
-                const Dav2dThreadPicture *const refp = &f->refp[ref];
-                const uint8_t *const sdim = dav2d_block_dimensions[r2->bs];
-                for (int pl = 0; pl < 2; pl++) {
-                    mc(t, ((pixel *) f->cur.p.data[1 + pl]) + uvoff + (x * 4 >> ss_hor),
-                       NULL, stride, sdim[0], sdim[1], t->cbx + x, t->cby + y,
-                       1 + pl, mv, refp, ref, r2->subpel_filter,
-                       0, f->bw * 4 >> ss_hor, 0, f->bh * 4 >> ss_ver);
+        if (f->c->task_thread.n_passes == 3) {
+            uint16_t mask[16] = { 0 };
+            ptrdiff_t uvoff = uvdstoff;
+            for (int y = 0; y < ch4; y++, uvoff += 4 * PXSTRIDE(stride) >> ss_ver) {
+                for (int x = 0, m = 1; x < cw4; x++, m <<= 1) {
+                    if (mask[y] & m) continue;
+                    // for 3-pass coding, refmvs is active for the mv-resolution
+                    // (2nd) pass and cannot be reused in the reconstruction (3rd)
+                    // pass, so instead we use the block coding array.
+                    // for 2-pass coding, this codepath and the spatial refmvs
+                    // codepath a few lines down should both be valid.
+                    const Av2Block *const b2 =
+                        &f->frame_thread.b[(t->cby + y) * f->b4_stride + t->cbx + x];
+                    const int ref = b2->ref.ref[0];
+                    const union mv mv = b2->mv[0];
+                    const Dav2dThreadPicture *const refp = &f->refp[ref];
+                    const uint8_t *const sdim = dav2d_block_dimensions[b2->bs];
+                    for (int pl = 0; pl < 2; pl++) {
+                        mc(t, ((pixel *) f->cur.p.data[1 + pl]) + uvoff + (x * 4 >> ss_hor),
+                           NULL, stride, sdim[0], sdim[1], t->cbx + x, t->cby + y,
+                           1 + pl, mv, refp, ref, b2->filter,
+                           0, f->bw * 4 >> ss_hor, 0, f->bh * 4 >> ss_ver);
+                    }
+                    const unsigned m2 = ((1 << sdim[0]) - 1) << x;
+                    for (int yy = y; yy < y + sdim[1]; yy++)
+                        mask[yy] |= m2;
+                }
+            }
+        } else {
+            const refmvs_block *r = &t->rt.r[(t->cby & 63) * 128 + (t->cbx & 127)];
+            ptrdiff_t uvoff = uvdstoff;
+            for (int y = 0; y < ch4; y++, r += 128,
+                 uvoff += 4 * PXSTRIDE(stride) >> ss_ver)
+            {
+                for (int x = 0; x < cw4; x++) {
+                    // grab ref/MV/filter from spatial refmvs
+                    const refmvs_block *const r2 = &r[x];
+                    if (r2->ox4 || r2->oy4) continue;
+                    const int ref = r2->ref.ref[0];
+                    const union mv mv = r2->mf & 2 ? r2->lmv[0] : r2->mv[0];
+                    const Dav2dThreadPicture *const refp = &f->refp[ref];
+                    const uint8_t *const sdim = dav2d_block_dimensions[r2->bs];
+                    for (int pl = 0; pl < 2; pl++) {
+                        mc(t, ((pixel *) f->cur.p.data[1 + pl]) + uvoff + (x * 4 >> ss_hor),
+                           NULL, stride, sdim[0], sdim[1], t->cbx + x, t->cby + y,
+                           1 + pl, mv, refp, ref, r2->subpel_filter,
+                           0, f->bw * 4 >> ss_hor, 0, f->bh * 4 >> ss_ver);
+                    }
                 }
             }
         }
@@ -3854,7 +3884,7 @@ chroma: {}
                 uint16_t /*enum TxfmType*/ (*const txtp)[2] = t->chroma_txtp;
                 int16_t (*const eob)[2] = t->chroma_eob;
                 coef *cf[2];
-                if (t->frame_thread.pass == 2) {
+                if (!(t->task_thread.pass & PASS_ENTROPY)) {
                     cf[0] = t->cf_uv;
                     cf[1] = &t->cf_uv[cbw4ss * cbh4ss * 16];
                 } else {
@@ -4036,7 +4066,7 @@ void bytefn(dav2d_copy_pal_block_y)(Dav2dTaskContext *const t,
                                     const int bw4, const int bh4)
 
 {
-    pixel *const pal = t->frame_thread.pass ?
+    pixel *const pal = t->task_thread.pass != PASS_ALL ?
         *t->ts->frame_thread[1].pal++ : bytefn(t->scratch.pal);
     for (int x = 0; x < bw4; x++)
         memcpy(bytefn(t->al_pal)[0][bx4 + x], pal, 8 * sizeof(pixel));
@@ -4148,7 +4178,7 @@ void bytefn(dav2d_read_pal_plane)(DB_ONLY(const int depth)
     }
 
     // parse new entries
-    pixel *const pal = t->frame_thread.pass ?
+    pixel *const pal = t->task_thread.pass != PASS_ALL ?
         *ts->frame_thread[1].pal : bytefn(t->scratch.pal);
     if (n_used_cache < pal_sz) {
         int i = n_used_cache;
