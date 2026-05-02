@@ -65,10 +65,10 @@
         vaddw.s16       q0,  q0,  d5
         vaddw.s16       \d1, \d1, d6
         vaddw.s16       q1,  q1,  d7
-        vmovn.i32       \d00, \d0
-        vmovn.i32       \d01, q0
-        vmovn.i32       \d10, \d1
-        vmovn.i32       \d11, q1
+        vqmovn.s32      \d00, \d0
+        vqmovn.s32      \d01, q0
+        vqmovn.s32      \d10, \d1
+        vqmovn.s32      \d11, q1
         vrshl.s16       \d0, \d0, q13 // -intermediate_bits
         vrshl.s16       \d1, \d1, q13 // -intermediate_bits
         vadd.s16        \d0, \d0, q12 // PREP_BIAS >> intermediate_bits
@@ -161,7 +161,7 @@ function \type\()_16bpc_neon, export=1
         vneg.s32        q4,  q4
 .endif
         adr             r7,  L(\type\()_tbl)
-        sub             r4,  r4,  #24
+        sub             r4,  r4,  #25
         \type           q8,  d16, d17, q9,  d18, d19
         ldr             r4,  [r7, r4, lsl #2]
         add             r7,  r7,  r4
@@ -169,7 +169,6 @@ function \type\()_16bpc_neon, export=1
 
         .align 2
 L(\type\()_tbl):
-        .word 1280f - L(\type\()_tbl) + CONFIG_THUMB
         .word 640f  - L(\type\()_tbl) + CONFIG_THUMB
         .word 320f  - L(\type\()_tbl) + CONFIG_THUMB
         .word 160f  - L(\type\()_tbl) + CONFIG_THUMB
@@ -181,10 +180,10 @@ L(\type\()_tbl):
         lsl             r1,  r1,  #1
 4:
         subs            r5,  r5,  #4
-        vst1.16         {d16},  [r0, :64], r1
-        vst1.16         {d17},  [r7, :64], r1
-        vst1.16         {d18},  [r0, :64], r1
-        vst1.16         {d19},  [r7, :64], r1
+        vst1.16         {d16},  [r0], r1
+        vst1.16         {d17},  [r7], r1
+        vst1.16         {d18},  [r0], r1
+        vst1.16         {d19},  [r7], r1
         ble             0f
         \type           q8,  d16, d17, q9,  d18, d19
         b               4b
@@ -192,18 +191,18 @@ L(\type\()_tbl):
         add             r7,  r0,  r1
         lsl             r1,  r1,  #1
 8:
-        vst1.16         {q8},  [r0, :128], r1
+        vst1.16         {q8},  [r0], r1
         subs            r5,  r5,  #2
-        vst1.16         {q9},  [r7, :128], r1
+        vst1.16         {q9},  [r7], r1
         ble             0f
         \type           q8,  d16, d17, q9,  d18, d19
         b               8b
 160:
 16:
         \type           q10, d20, d21, q11, d22, d23
-        vst1.16         {q8,  q9},  [r0, :128], r1
+        vst1.16         {q8,  q9},  [r0], r1
         subs            r5,  r5,  #2
-        vst1.16         {q10, q11}, [r0, :128], r1
+        vst1.16         {q10, q11}, [r0], r1
         ble             0f
         \type           q8,  d16, d17, q9,  d18, d19
         b               16b
@@ -211,9 +210,9 @@ L(\type\()_tbl):
         add             r7,  r0,  #32
 32:
         \type           q10, d20, d21, q11, d22, d23
-        vst1.16         {q8,  q9},  [r0, :128], r1
+        vst1.16         {q8,  q9},  [r0], r1
         subs            r5,  r5,  #1
-        vst1.16         {q10, q11}, [r7, :128], r1
+        vst1.16         {q10, q11}, [r7], r1
         ble             0f
         \type           q8,  d16, d17, q9,  d18, d19
         b               32b
@@ -233,30 +232,6 @@ L(\type\()_tbl):
         ble             0f
         \type           q8,  d16, d17, q9,  d18, d19
         b               64b
-1280:
-        add             r7,  r0,  #32
-        mov             r12, #64
-        sub             r1,  r1,  #192
-128:
-        \type           q10, d20, d21, q11, d22, d23
-        vst1.16         {q8,  q9},  [r0, :128], r12
-        \type           q8,  d16, d17, q9,  d18, d19
-        vst1.16         {q10, q11}, [r7, :128], r12
-        \type           q10, d20, d21, q11, d22, d23
-        vst1.16         {q8,  q9},  [r0, :128], r12
-        \type           q8,  d16, d17, q9,  d18, d19
-        vst1.16         {q10, q11}, [r7, :128], r12
-        \type           q10, d20, d21, q11, d22, d23
-        vst1.16         {q8,  q9},  [r0, :128], r12
-        \type           q8,  d16, d17, q9,  d18, d19
-        vst1.16         {q10, q11}, [r7, :128], r12
-        \type           q10, d20, d21, q11, d22, d23
-        vst1.16         {q8,  q9},  [r0, :128], r1
-        subs            r5,  r5,  #1
-        vst1.16         {q10, q11}, [r7, :128], r1
-        ble             0f
-        \type           q8,  d16, d17, q9,  d18, d19
-        b               128b
 0:
 .ifc \type, mask
         vpop            {q4-q7}
@@ -275,42 +250,41 @@ bidir_fn mask, r7
 
 .macro w_mask_fn type
 function w_mask_\type\()_16bpc_neon, export=1
-        push            {r4-r10,lr}
+        push            {r4-r11,lr}
         vpush           {q4-q7}
-        ldrd            r4,  r5,  [sp, #96]
-        ldrd            r6,  r7,  [sp, #104]
-        ldr             r8,  [sp, #112]
-        clz             r9,  r4
+        ldrd            r4,  r5,  [sp, #100]
+        ldrd            r6,  r7,  [sp, #108]
+        ldrd            r8,  r9,  [sp, #116]
+        clz             r11, r4
         adr             lr,  L(w_mask_\type\()_tbl)
-        vdup.16         q15, r8       // bitdepth_max
-        sub             r9,  r9,  #24
-        clz             r8,  r8       // clz(bitdepth_max)
-        ldr             r9,  [lr,  r9,  lsl #2]
-        add             r9,  lr,  r9
-        sub             r8,  r8,  #12 // sh = intermediate_bits + 6 = clz(bitdepth_max) - 12
+        vdup.16         q15, r9       // bitdepth_max
+        sub             r11, r11, #25
+        clz             r9,  r9       // clz(bitdepth_max)
+        ldr             r11, [lr,  r11, lsl #2]
+        add             r11, lr,  r11
+        sub             r9,  r9,  #12 // sh = intermediate_bits + 6 = clz(bitdepth_max) - 12
         mov             r10, #PREP_BIAS*64
-        neg             r8,  r8       // -sh
+        neg             r9,  r9       // -sh
         movw            r12, #27615   // (64 + 1 - 38)<<mask_sh - 1 - mask_rnd
-        vdup.32         q14, r8       // -sh
+        vdup.32         q14, r9       // -sh
         vdup.16         q0,  r12
 .if \type == 444
         vmov.i8         q1,  #64
 .elseif \type == 422
-        vdup.8          d4,  r7
+        vdup.8          d4,  r8
         vmov.i8         d2,  #129
         vsub.i16        d2,  d2,  d4
 .elseif \type == 420
-        vdup.16         q2,  r7
+        vdup.16         q2,  r8
         vmov.i16        q1,  #0x100
         vsub.i16        q1,  q1,  q2
 .endif
         add             r12, r0,  r1
         lsl             r1,  r1,  #1
-        bx              r9
+        bx              r11
 
         .align 2
 L(w_mask_\type\()_tbl):
-        .word 1280f - L(w_mask_\type\()_tbl) + CONFIG_THUMB
         .word 640f  - L(w_mask_\type\()_tbl) + CONFIG_THUMB
         .word 320f  - L(w_mask_\type\()_tbl) + CONFIG_THUMB
         .word 160f  - L(w_mask_\type\()_tbl) + CONFIG_THUMB
@@ -377,13 +351,13 @@ L(w_mask_\type\()_tbl):
         vrshrn.i16      d12, q6,  #2   // ((256 - sign) - ((128 - m) + (128 - n)) + 2) >> 2
         vst1.32         {d12[0]}, [r6, :32]!
 .endif
-        vst1.16         {d4}, [r0,  :64], r1
-        vst1.16         {d5}, [r12, :64], r1
-        vst1.16         {d6}, [r0,  :64], r1
-        vst1.16         {d7}, [r12, :64], r1
+        vst1.16         {d4}, [r0],  r1
+        vst1.16         {d5}, [r12], r1
+        vst1.16         {d6}, [r0],  r1
+        vst1.16         {d7}, [r12], r1
         bgt             4b
         vpop            {q4-q7}
-        pop             {r4-r10,pc}
+        pop             {r4-r11,pc}
 8:
         vld1.16         {q2, q3}, [r2, :128]! // tmp1
         vld1.16         {q4, q5}, [r3, :128]! // tmp2
@@ -443,29 +417,34 @@ L(w_mask_\type\()_tbl):
         vrshrn.i16      d12, q6,  #2   // ((256 - sign) - ((128 - m) + (128 - n)) + 2) >> 2
         vst1.32         {d12[0]}, [r6, :32]!
 .endif
-        vst1.16         {q2}, [r0,  :128], r1
-        vst1.16         {q3}, [r12, :128], r1
+        vst1.16         {q2}, [r0],  r1
+        vst1.16         {q3}, [r12], r1
         bgt             8b
         vpop            {q4-q7}
-        pop             {r4-r10,pc}
-1280:
+        pop             {r4-r11,pc}
 640:
 320:
 160:
         sub             r1,  r1,  r4,  lsl #1
 .if \type == 444
-        add             lr,  r6,  r4
+        add             lr,  r6,  r7
+        lsl             r7,  r7,  #1
+        sub             r7,  r7,  r4
 .elseif \type == 422
-        add             lr,  r6,  r4,  lsr #1
+        add             lr,  r6,  r7
+        lsl             r7,  r7,  #1
+        sub             r7,  r7,  r4,  lsr #1
+.elseif \type == 420
+        sub             r7,  r7,  r4,  lsr #1
 .endif
-        add             r7,  r2,  r4,  lsl #1
+        add             r11, r2,  r4,  lsl #1
         add             r9,  r3,  r4,  lsl #1
 161:
         mov             r8,  r4
 16:
         vld1.16         {q2}, [r2, :128]! // tmp1
         vld1.16         {q4}, [r3, :128]! // tmp2
-        vld1.16         {q3}, [r7, :128]!
+        vld1.16         {q3}, [r11, :128]!
         vld1.16         {q5}, [r9, :128]!
         subs            r8,  r8,  #8
         vdup.32         q13, r10       // PREP_BIAS*64
@@ -525,26 +504,25 @@ L(w_mask_\type\()_tbl):
         vrshrn.i16      d12, q6,  #2   // ((256 - sign) - ((128 - m) + (128 - n)) + 2) >> 2
         vst1.32         {d12[0]}, [r6, :32]!
 .endif
-        vst1.16         {q2}, [r0,  :128]!
-        vst1.16         {q3}, [r12, :128]!
+        vst1.16         {q2}, [r0]!
+        vst1.16         {q3}, [r12]!
         bgt             16b
         subs            r5,  r5,  #2
         add             r2,  r2,  r4,  lsl #1
         add             r3,  r3,  r4,  lsl #1
-        add             r7,  r7,  r4,  lsl #1
+        add             r11, r11, r4,  lsl #1
         add             r9,  r9,  r4,  lsl #1
+        add             r6,  r6,  r7
 .if \type == 444
-        add             r6,  r6,  r4
-        add             lr,  lr,  r4
+        add             lr,  lr,  r7
 .elseif \type == 422
-        add             r6,  r6,  r4,  lsr #1
-        add             lr,  lr,  r4,  lsr #1
+        add             lr,  lr,  r7
 .endif
         add             r0,  r0,  r1
         add             r12, r12, r1
         bgt             161b
         vpop            {q4-q7}
-        pop             {r4-r10,pc}
+        pop             {r4-r11,pc}
 endfunc
 .endm
 
@@ -557,13 +535,14 @@ function blend_16bpc_neon, export=1
         ldrd            r4,  r5,  [sp, #12]
         clz             lr,  r3
         adr             r3,  L(blend_tbl)
-        sub             lr,  lr,  #26
+        sub             lr,  lr,  #25
         ldr             lr,  [r3,  lr,  lsl #2]
         add             r3,  r3,  lr
         bx              r3
 
         .align 2
 L(blend_tbl):
+        .word 640f - L(blend_tbl) + CONFIG_THUMB
         .word 320f - L(blend_tbl) + CONFIG_THUMB
         .word 160f - L(blend_tbl) + CONFIG_THUMB
         .word 80f  - L(blend_tbl) + CONFIG_THUMB
@@ -575,17 +554,17 @@ L(blend_tbl):
 4:
         vld1.8          {d4}, [r5, :64]!
         vld1.16         {q1}, [r2, :128]!
-        vld1.16         {d0}, [r0, :64]
+        vld1.16         {d0}, [r0]
         vneg.s8         d4,  d4       // -m
         subs            r4,  r4,  #2
-        vld1.16         {d1}, [r12, :64]
+        vld1.16         {d1}, [r12]
         vmovl.s8        q2,  d4
         vshl.i16        q2,  q2,  #9  // -m << 9
         vsub.i16        q1,  q0,  q1  // a - b
         vqrdmulh.s16    q1,  q1,  q2  // ((a-b)*-m + 32) >> 6
         vadd.i16        q0,  q0,  q1
-        vst1.16         {d0}, [r0,  :64], r1
-        vst1.16         {d1}, [r12, :64], r1
+        vst1.16         {d0}, [r0],  r1
+        vst1.16         {d1}, [r12], r1
         bgt             4b
         pop             {r4-r5,pc}
 80:
@@ -595,8 +574,8 @@ L(blend_tbl):
         vld1.8          {q8},     [r5, :128]!
         vld1.16         {q2, q3}, [r2, :128]!
         vneg.s8         q9,  q8       // -m
-        vld1.16         {q0},     [r0,  :128]
-        vld1.16         {q1},     [r12, :128]
+        vld1.16         {q0},     [r0]
+        vld1.16         {q1},     [r12]
         vmovl.s8        q8,  d18
         vmovl.s8        q9,  d19
         vshl.i16        q8,  q8,  #9  // -m << 9
@@ -608,8 +587,8 @@ L(blend_tbl):
         vqrdmulh.s16    q3,  q3,  q9
         vadd.i16        q0,  q0,  q2
         vadd.i16        q1,  q1,  q3
-        vst1.16         {q0}, [r0,  :128], r1
-        vst1.16         {q1}, [r12, :128], r1
+        vst1.16         {q0}, [r0],  r1
+        vst1.16         {q1}, [r12], r1
         bgt             8b
         pop             {r4-r5,pc}
 160:
@@ -620,14 +599,14 @@ L(blend_tbl):
         vld1.16         {q8,  q9},  [r2, :128]!
         subs            r4,  r4,  #2
         vneg.s8         q14, q12      // -m
-        vld1.16         {q0,  q1},  [r0, :128]
+        vld1.16         {q0,  q1},  [r0]
         vneg.s8         q15, q13
         vld1.16         {q10, q11}, [r2, :128]!
         vmovl.s8        q12, d28
         vmovl.s8        q13, d29
         vmovl.s8        q14, d30
         vmovl.s8        q15, d31
-        vld1.16         {q2,  q3},  [r12, :128]
+        vld1.16         {q2,  q3},  [r12]
         vshl.i16        q12, q12, #9  // -m << 9
         vshl.i16        q13, q13, #9
         vshl.i16        q14, q14, #9
@@ -643,9 +622,9 @@ L(blend_tbl):
         vadd.i16        q0,  q0,  q8
         vadd.i16        q1,  q1,  q9
         vadd.i16        q2,  q2,  q10
-        vst1.16         {q0, q1}, [r0,  :128], r1
+        vst1.16         {q0, q1}, [r0],  r1
         vadd.i16        q3,  q3,  q11
-        vst1.16         {q2, q3}, [r12, :128], r1
+        vst1.16         {q2, q3}, [r12], r1
         bgt             16b
         pop             {r4-r5,pc}
 320:
@@ -655,14 +634,14 @@ L(blend_tbl):
         vld1.16         {q8,  q9},  [r2, :128]!
         subs            r4,  r4,  #1
         vneg.s8         q14, q12      // -m
-        vld1.16         {q0,  q1},  [r0, :128]
+        vld1.16         {q0,  q1},  [r0]
         vneg.s8         q15, q13
         vld1.16         {q10, q11}, [r2, :128]!
         vmovl.s8        q12, d28
         vmovl.s8        q13, d29
         vmovl.s8        q14, d30
         vmovl.s8        q15, d31
-        vld1.16         {q2,  q3},  [r12, :128]
+        vld1.16         {q2,  q3},  [r12]
         vshl.i16        q12, q12, #9  // -m << 9
         vshl.i16        q13, q13, #9
         vshl.i16        q14, q14, #9
@@ -678,10 +657,51 @@ L(blend_tbl):
         vadd.i16        q0,  q0,  q8
         vadd.i16        q1,  q1,  q9
         vadd.i16        q2,  q2,  q10
-        vst1.16         {q0, q1}, [r0,  :128], r1
+        vst1.16         {q0, q1}, [r0],  r1
         vadd.i16        q3,  q3,  q11
-        vst1.16         {q2, q3}, [r12, :128], r1
+        vst1.16         {q2, q3}, [r12], r1
         bgt             32b
+        pop             {r4-r5,pc}
+640:
+        sub             r1,  r1,  #128
+641:
+        mov             r12, #64
+64:
+        vld1.8          {q12, q13}, [r5, :128]!
+        vld1.16         {q8,  q9},  [r2, :128]!
+        subs            r12, r12, #32
+        vneg.s8         q14, q12      // -m
+        vld1.16         {q0,  q1},  [r0]!
+        vneg.s8         q15, q13
+        vld1.16         {q10, q11}, [r2, :128]!
+        vmovl.s8        q12, d28
+        vmovl.s8        q13, d29
+        vmovl.s8        q14, d30
+        vmovl.s8        q15, d31
+        vld1.16         {q2,  q3},  [r0]
+        sub             r0,  r0,  #32
+        vshl.i16        q12, q12, #9  // -m << 9
+        vshl.i16        q13, q13, #9
+        vshl.i16        q14, q14, #9
+        vshl.i16        q15, q15, #9
+        vsub.i16        q8,  q0,  q8  // a - b
+        vsub.i16        q9,  q1,  q9
+        vsub.i16        q10, q2,  q10
+        vsub.i16        q11, q3,  q11
+        vqrdmulh.s16    q8,  q8,  q12 // ((a-b)*-m + 32) >> 6
+        vqrdmulh.s16    q9,  q9,  q13
+        vqrdmulh.s16    q10, q10, q14
+        vqrdmulh.s16    q11, q11, q15
+        vadd.i16        q0,  q0,  q8
+        vadd.i16        q1,  q1,  q9
+        vadd.i16        q2,  q2,  q10
+        vst1.16         {q0, q1}, [r0]!
+        vadd.i16        q3,  q3,  q11
+        vst1.16         {q2, q3}, [r0]!
+        bgt             64b
+        subs            r4,  r4,  #1
+        add             r0,  r0,  r1
+        bgt             641b
         pop             {r4-r5,pc}
 endfunc
 
@@ -696,7 +716,6 @@ function put_neon
 
         .align 2
 L(put_tbl):
-        .word 1280f - L(put_tbl) + CONFIG_THUMB
         .word 640f  - L(put_tbl) + CONFIG_THUMB
         .word 320f  - L(put_tbl) + CONFIG_THUMB
         .word 16f   - L(put_tbl) + CONFIG_THUMB
@@ -708,16 +727,16 @@ L(put_tbl):
         vld1.32         {d0[]}, [r2], r3
         vld1.32         {d1[]}, [r2], r3
         subs            r5,  r5,  #2
-        vst1.32         {d0[0]}, [r0, :32], r1
-        vst1.32         {d1[1]}, [r0, :32], r1
+        vst1.32         {d0[0]}, [r0], r1
+        vst1.32         {d1[1]}, [r0], r1
         bgt             2b
         pop             {r4-r11,pc}
 4:
         vld1.16         {d0}, [r2], r3
         vld1.16         {d1}, [r2], r3
         subs            r5,  r5,  #2
-        vst1.16         {d0}, [r0, :64], r1
-        vst1.16         {d1}, [r0, :64], r1
+        vst1.16         {d0}, [r0], r1
+        vst1.16         {d1}, [r0], r1
         bgt             4b
         pop             {r4-r11,pc}
 80:
@@ -729,14 +748,14 @@ L(put_tbl):
         vld1.16         {q0}, [r2], r3
         vld1.16         {q1}, [r9], r3
         subs            r5,  r5,  #2
-        vst1.16         {q0}, [r0, :128], r1
-        vst1.16         {q1}, [r8, :128], r1
+        vst1.16         {q0}, [r0], r1
+        vst1.16         {q1}, [r8], r1
         bgt             8b
         pop             {r4-r11,pc}
 16:
         vld1.16         {q0,  q1},  [r2], r3
         subs            r5,  r5,  #1
-        vst1.16         {q0,  q1},  [r0, :128], r1
+        vst1.16         {q0,  q1},  [r0], r1
         bgt             16b
         pop             {r4-r11,pc}
 320:
@@ -744,10 +763,10 @@ L(put_tbl):
         sub             r3,  r3,  #32
 32:
         vld1.16         {q0,  q1},  [r2]!
-        vst1.16         {q0,  q1},  [r0, :128]!
+        vst1.16         {q0,  q1},  [r0]!
         vld1.16         {q2,  q3},  [r2], r3
         subs            r5,  r5,  #1
-        vst1.16         {q2,  q3},  [r0, :128], r1
+        vst1.16         {q2,  q3},  [r0], r1
         bgt             32b
         pop             {r4-r11,pc}
 640:
@@ -755,55 +774,30 @@ L(put_tbl):
         sub             r3,  r3,  #96
 64:
         vld1.16         {q8,  q9},  [r2]!
-        vst1.16         {q8,  q9},  [r0, :128]!
+        vst1.16         {q8,  q9},  [r0]!
         vld1.16         {q10, q11}, [r2]!
-        vst1.16         {q10, q11}, [r0, :128]!
+        vst1.16         {q10, q11}, [r0]!
         vld1.16         {q12, q13}, [r2]!
-        vst1.16         {q12, q13}, [r0, :128]!
+        vst1.16         {q12, q13}, [r0]!
         vld1.16         {q14, q15}, [r2], r3
         subs            r5,  r5,  #1
-        vst1.16         {q14, q15}, [r0, :128], r1
+        vst1.16         {q14, q15}, [r0], r1
         bgt             64b
-        pop             {r4-r11,pc}
-1280:
-        sub             r1,  r1,  #224
-        sub             r3,  r3,  #224
-128:
-        vld1.16         {q8,  q9},  [r2]!
-        vst1.16         {q8,  q9},  [r0, :128]!
-        vld1.16         {q10, q11}, [r2]!
-        vst1.16         {q10, q11}, [r0, :128]!
-        vld1.16         {q12, q13}, [r2]!
-        vst1.16         {q12, q13}, [r0, :128]!
-        vld1.16         {q14, q15}, [r2]!
-        vst1.16         {q14, q15}, [r0, :128]!
-        vld1.16         {q8,  q9},  [r2]!
-        vst1.16         {q8,  q9},  [r0, :128]!
-        vld1.16         {q10, q11}, [r2]!
-        vst1.16         {q10, q11}, [r0, :128]!
-        vld1.16         {q12, q13}, [r2]!
-        vst1.16         {q12, q13}, [r0, :128]!
-        vld1.16         {q14, q15}, [r2], r3
-        subs            r5,  r5,  #1
-        vst1.16         {q14, q15}, [r0, :128], r1
-        bgt             128b
         pop             {r4-r11,pc}
 endfunc
 
 // This has got the same signature as the prep_8tap functions,
-// and assumes that r9 is set to (clz(w)-24), r7 to intermediate_bits and
-// r8 to w*2.
+// and assumes that r9 is set to (clz(w)-24) and r8 to intermediate_bits.
 function prep_neon
         adr             r10, L(prep_tbl)
         ldr             r9,  [r10, r9, lsl #2]
-        vdup.16         q15, r7   // intermediate_bits
+        vdup.16         q15, r8   // intermediate_bits
         vmov.i16        q14, #PREP_BIAS
         add             r10, r10, r9
         bx              r10
 
         .align 2
 L(prep_tbl):
-        .word 1280f - L(prep_tbl) + CONFIG_THUMB
         .word 640f  - L(prep_tbl) + CONFIG_THUMB
         .word 320f  - L(prep_tbl) + CONFIG_THUMB
         .word 16f   - L(prep_tbl) + CONFIG_THUMB
@@ -811,54 +805,61 @@ L(prep_tbl):
         .word 40f   - L(prep_tbl) + CONFIG_THUMB
 
 40:
-        add             r9,  r1,  r2
-        lsl             r2,  r2,  #1
+        add             r9,  r2,  r3
+        lsl             r3,  r3,  #1
+        add             r8,  r0,  r1
+        lsl             r1,  r1,  #1
 4:
-        vld1.16         {d0}, [r1], r2
-        vld1.16         {d1}, [r9], r2
-        subs            r4,  r4,  #2
+        vld1.16         {d0}, [r2], r3
+        vld1.16         {d1}, [r9], r3
+        subs            r5,  r5,  #2
         vshl.s16        q0,  q0,  q15
         vsub.i16        q0,  q0,  q14
-        vst1.16         {q0}, [r0, :128]!
+        vst1.16         {d0}, [r0], r1
+        vst1.16         {d1}, [r8], r1
         bgt             4b
         pop             {r4-r11,pc}
 80:
-        add             r9,  r1,  r2
-        lsl             r2,  r2,  #1
+        add             r9,  r2,  r3
+        lsl             r3,  r3,  #1
+        add             r8,  r0,  r1
+        lsl             r1,  r1,  #1
 8:
-        vld1.16         {q0}, [r1], r2
-        vld1.16         {q1}, [r9], r2
-        subs            r4,  r4,  #2
+        vld1.16         {q0}, [r2], r3
+        vld1.16         {q1}, [r9], r3
+        subs            r5,  r5,  #2
         vshl.s16        q0,  q0,  q15
         vshl.s16        q1,  q1,  q15
         vsub.i16        q0,  q0,  q14
         vsub.i16        q1,  q1,  q14
-        vst1.16         {q0, q1}, [r0, :128]!
+        vst1.16         {q0}, [r0, :128], r1
+        vst1.16         {q1}, [r8, :128], r1
         bgt             8b
         pop             {r4-r11,pc}
 16:
-        vld1.16         {q0, q1}, [r1], r2
+        vld1.16         {q0, q1}, [r2], r3
         vshl.s16        q0,  q0,  q15
-        vld1.16         {q2, q3}, [r1], r2
-        subs            r4,  r4,  #2
+        vld1.16         {q2, q3}, [r2], r3
+        subs            r5,  r5,  #2
         vshl.s16        q1,  q1,  q15
         vshl.s16        q2,  q2,  q15
         vshl.s16        q3,  q3,  q15
         vsub.i16        q0,  q0,  q14
         vsub.i16        q1,  q1,  q14
         vsub.i16        q2,  q2,  q14
-        vst1.16         {q0, q1}, [r0, :128]!
+        vst1.16         {q0, q1}, [r0, :128], r1
         vsub.i16        q3,  q3,  q14
-        vst1.16         {q2, q3}, [r0, :128]!
+        vst1.16         {q2, q3}, [r0, :128], r1
         bgt             16b
         pop             {r4-r11,pc}
 320:
-        sub             r2,  r2,  #32
+        sub             r3,  r3,  #32
+        sub             r1,  r1,  #32
 32:
-        vld1.16         {q0, q1}, [r1]!
-        subs            r4,  r4,  #1
+        vld1.16         {q0, q1}, [r2]!
+        subs            r5,  r5,  #1
         vshl.s16        q0,  q0,  q15
-        vld1.16         {q2, q3}, [r1], r2
+        vld1.16         {q2, q3}, [r2], r3
         vshl.s16        q1,  q1,  q15
         vshl.s16        q2,  q2,  q15
         vshl.s16        q3,  q3,  q15
@@ -867,20 +868,21 @@ L(prep_tbl):
         vsub.i16        q2,  q2,  q14
         vst1.16         {q0, q1}, [r0, :128]!
         vsub.i16        q3,  q3,  q14
-        vst1.16         {q2, q3}, [r0, :128]!
+        vst1.16         {q2, q3}, [r0, :128], r1
         bgt             32b
         pop             {r4-r11,pc}
 640:
-        sub             r2,  r2,  #96
+        sub             r3,  r3,  #96
+        sub             r1,  r1,  #96
 64:
-        vld1.16         {q0,  q1},  [r1]!
-        subs            r4,  r4,  #1
+        vld1.16         {q0,  q1},  [r2]!
+        subs            r5,  r5,  #1
         vshl.s16        q0,  q0,  q15
-        vld1.16         {q2,  q3},  [r1]!
+        vld1.16         {q2,  q3},  [r2]!
         vshl.s16        q1,  q1,  q15
-        vld1.16         {q8,  q9},  [r1]!
+        vld1.16         {q8,  q9},  [r2]!
         vshl.s16        q2,  q2,  q15
-        vld1.16         {q10, q11}, [r1], r2
+        vld1.16         {q10, q11}, [r2], r3
         vshl.s16        q3,  q3,  q15
         vshl.s16        q8,  q8,  q15
         vshl.s16        q9,  q9,  q15
@@ -897,62 +899,8 @@ L(prep_tbl):
         vsub.i16        q10, q10, q14
         vst1.16         {q8,  q9},  [r0, :128]!
         vsub.i16        q11, q11, q14
-        vst1.16         {q10, q11}, [r0, :128]!
+        vst1.16         {q10, q11}, [r0, :128], r1
         bgt             64b
-        pop             {r4-r11,pc}
-1280:
-        sub             r2,  r2,  #224
-128:
-        vld1.16         {q0,  q1},  [r1]!
-        subs            r4,  r4,  #1
-        vshl.s16        q0,  q0,  q15
-        vld1.16         {q2,  q3},  [r1]!
-        vshl.s16        q1,  q1,  q15
-        vld1.16         {q8,  q9},  [r1]!
-        vshl.s16        q2,  q2,  q15
-        vld1.16         {q10, q11}, [r1]!
-        vshl.s16        q3,  q3,  q15
-        vshl.s16        q8,  q8,  q15
-        vshl.s16        q9,  q9,  q15
-        vshl.s16        q10, q10, q15
-        vshl.s16        q11, q11, q15
-        vsub.i16        q0,  q0,  q14
-        vsub.i16        q1,  q1,  q14
-        vsub.i16        q2,  q2,  q14
-        vsub.i16        q3,  q3,  q14
-        vsub.i16        q8,  q8,  q14
-        vst1.16         {q0,  q1},  [r0, :128]!
-        vld1.16         {q0,  q1},  [r1]!
-        vsub.i16        q9,  q9,  q14
-        vsub.i16        q10, q10, q14
-        vst1.16         {q2,  q3},  [r0, :128]!
-        vld1.16         {q2,  q3},  [r1]!
-        vsub.i16        q11, q11, q14
-        vshl.s16        q0,  q0,  q15
-        vst1.16         {q8,  q9},  [r0, :128]!
-        vld1.16         {q8,  q9},  [r1]!
-        vshl.s16        q1,  q1,  q15
-        vshl.s16        q2,  q2,  q15
-        vst1.16         {q10, q11}, [r0, :128]!
-        vld1.16         {q10, q11}, [r1], r2
-        vshl.s16        q3,  q3,  q15
-        vshl.s16        q8,  q8,  q15
-        vshl.s16        q9,  q9,  q15
-        vshl.s16        q10, q10, q15
-        vshl.s16        q11, q11, q15
-        vsub.i16        q0,  q0,  q14
-        vsub.i16        q1,  q1,  q14
-        vsub.i16        q2,  q2,  q14
-        vsub.i16        q3,  q3,  q14
-        vsub.i16        q8,  q8,  q14
-        vst1.16         {q0,  q1},  [r0, :128]!
-        vsub.i16        q9,  q9,  q14
-        vst1.16         {q2,  q3},  [r0, :128]!
-        vsub.i16        q10, q10, q14
-        vst1.16         {q8,  q9},  [r0, :128]!
-        vsub.i16        q11, q11, q14
-        vst1.16         {q10, q11}, [r0, :128]!
-        bgt             128b
         pop             {r4-r11,pc}
 endfunc
 
@@ -1078,11 +1026,11 @@ endfunc
 .endif
 .endm
 .macro vst1_32 strd, r0, r1
-        vst1.32         {\r0[0]}, [r0, :32], \strd
-        vst1.32         {\r0[1]}, [r9, :32], \strd
+        vst1.32         {\r0[0]}, [r0], \strd
+        vst1.32         {\r0[1]}, [r9], \strd
 .ifnb \r1
-        vst1.32         {\r1[0]}, [r0, :32], \strd
-        vst1.32         {\r1[1]}, [r9, :32], \strd
+        vst1.32         {\r1[0]}, [r0], \strd
+        vst1.32         {\r1[1]}, [r9], \strd
 .endif
 .endm
 .macro vst1_reg strd, align, r0, r1, r2, r3, r4, r5, r6, r7
@@ -1099,6 +1047,20 @@ endfunc
         vst1.16         {\r7}, [r9, \align], \strd
 .endif
 .endm
+.macro vst1_reg_noalign strd, r0, r1, r2, r3, r4, r5, r6, r7
+        vst1.16         {\r0}, [r0], \strd
+        vst1.16         {\r1}, [r9], \strd
+.ifnb \r2
+        vst1.16         {\r2}, [r0], \strd
+        vst1.16         {\r3}, [r9], \strd
+.endif
+.ifnb \r4
+        vst1.16         {\r4}, [r0], \strd
+        vst1.16         {\r5}, [r9], \strd
+        vst1.16         {\r6}, [r0], \strd
+        vst1.16         {\r7}, [r9], \strd
+.endif
+.endm
 .macro finalize type, q0, q1, d0, d1, q2, q3, d2, d3
 .ifc \type, put
         vqrshrun_s32    6,   \q0, \d0, \q1, \d1, \q2, \d2, \q3, \d3
@@ -1111,22 +1073,33 @@ endfunc
 .endm
 .macro shift_store_4 type, strd, q0, q1, d0, d1, q2, q3, d2, d3
         finalize        \type, \q0, \q1, \d0, \d1, \q2, \q3, \d2, \d3
+.ifc \type, put
+        vst1_reg_noalign \strd,     \d0, \d1, \d2, \d3
+.else
         vst1_reg        \strd, :64, \d0, \d1, \d2, \d3
+.endif
 .endm
 .macro shift_store_8 type, strd, q0, q1, d0, d1, q2, q3, d2, d3
         finalize        \type, \q0, \q1, \d0, \d1, \q2, \q3, \d2, \d3
+.ifc \type, put
+        vst1_reg_noalign \strd,      \q0, \q1
+.else
         vst1_reg        \strd, :128, \q0, \q1
+.endif
 .endm
 .macro shift_store_16 type, strd, q0, q1, d0, d1, q2, q3, d2, d3
         finalize        \type, \q0, \q1, \d0, \d1, \q2, \q3, \d2, \d3
+.ifc \type, put
+        vst1.16         {\q0, \q1}, [r0], \strd
+.else
         vst1.16         {\q0, \q1}, [r0, :128], \strd
+.endif
 .endm
 
-.macro make_8tap_fn op, type, type_h, type_v
-function \op\()_8tap_\type\()_16bpc_neon, export=1
+.macro make_8tap_fn op, name, type
+function \op\()_8tap_\name\()_16bpc_neon, export=1
         push            {r4-r11,lr}
-        movw            r9,  \type_h
-        movw            r10, \type_v
+        movw            r9,  \type
         b               \op\()_8tap_neon
 endfunc
 .endm
@@ -1137,15 +1110,9 @@ endfunc
 #define SHARP   ((2*15<<7)|3*15)
 
 .macro filter_fn type, dst, d_strd, src, s_strd, w, h, mx, my, bdmax, ds2, sr2
-make_8tap_fn \type, regular,        REGULAR, REGULAR
-make_8tap_fn \type, regular_smooth, REGULAR, SMOOTH
-make_8tap_fn \type, regular_sharp,  REGULAR, SHARP
-make_8tap_fn \type, smooth,         SMOOTH,  SMOOTH
-make_8tap_fn \type, smooth_regular, SMOOTH,  REGULAR
-make_8tap_fn \type, smooth_sharp,   SMOOTH,  SHARP
-make_8tap_fn \type, sharp,          SHARP,   SHARP
-make_8tap_fn \type, sharp_regular,  SHARP,   REGULAR
-make_8tap_fn \type, sharp_smooth,   SHARP,   SMOOTH
+make_8tap_fn \type, regular, REGULAR
+make_8tap_fn \type, smooth,  SMOOTH
+make_8tap_fn \type, sharp,   SHARP
 
 function \type\()_8tap_neon
         ldrd            r4,  r5,  [sp, #36]
@@ -1157,10 +1124,10 @@ function \type\()_8tap_neon
         mul             \mx, \mx, r11
         mul             \my, \my, r11
         add             \mx, \mx, r9  // mx, 8tap_h, 4tap_h
-        add             \my, \my, r10 // my, 8tap_v, 4tap_v
+        add             \my, \my, r9  // my, 8tap_v, 4tap_v
 
 .ifc \type, prep
-        lsl             \d_strd, \w, #1
+        lsl             \d_strd, \d_strd, #1
 .endif
 
         vdup.16         q15, \bdmax            // bitdepth_max
@@ -1168,7 +1135,7 @@ function \type\()_8tap_neon
         clz             r9,  \w
         sub             \bdmax,  \bdmax,  #18  // intermediate_bits = clz(bitdepth_max) - 18
         tst             \mx, #(0x7f << 14)
-        sub             r9,  r9,  #24
+        sub             r9,  r9,  #25
         add             lr,  \bdmax, #6        // 6 + intermediate_bits
         rsb             r12, \bdmax, #6        // 6 - intermediate_bits
         movrel          r11, X(mc_subpel_filters), -8
@@ -1204,7 +1171,6 @@ L(\type\()_8tap_h):
 
         .align 2
 L(\type\()_8tap_h_tbl):
-        .word 1280f - L(\type\()_8tap_h_tbl) + CONFIG_THUMB
         .word 640f  - L(\type\()_8tap_h_tbl) + CONFIG_THUMB
         .word 320f  - L(\type\()_8tap_h_tbl) + CONFIG_THUMB
         .word 160f  - L(\type\()_8tap_h_tbl) + CONFIG_THUMB
@@ -1238,8 +1204,8 @@ L(\type\()_8tap_h_tbl):
         vqmovun.s32     d2,  q1
         vrshl.s16       d2,  d2,  d26 // -intermediate_bits
         vmin.u16        d2,  d2,  d30
-        vst1.32         {d2[0]}, [\dst, :32], \d_strd
-        vst1.32         {d2[1]}, [\ds2, :32], \d_strd
+        vst1.32         {d2[0]}, [\dst], \d_strd
+        vst1.32         {d2[1]}, [\ds2], \d_strd
         bgt             2b
         pop             {r4-r11,pc}
 .endif
@@ -1278,21 +1244,22 @@ L(\type\()_8tap_h_tbl):
         vqmovun.s32     d5,  q3
         vrshl.s16       q2,  q2,  q13 // -intermediate_bits
         vmin.u16        q2,  q2,  q15
+        vst1.16         {d4}, [\dst], \d_strd
+        vst1.16         {d5}, [\ds2], \d_strd
 .else
         vmovn.s32       d4,  q2
         vmovn.s32       d5,  q3
         vsub.i16        q2,  q2,  q13 // PREP_BIAS
-.endif
         vst1.16         {d4}, [\dst, :64], \d_strd
         vst1.16         {d5}, [\ds2, :64], \d_strd
+.endif
         bgt             4b
         pop             {r4-r11,pc}
 
 80:
 160:
 320:
-640:
-1280:   // 8xN, 16xN, 32xN, ... h
+640:    // 8xN, 16xN, 32xN, ... h
         vpush           {q4-q5}
         vld1.8          {d0}, [\mx, :64]
         sub             \src,  \src,  #6
@@ -1303,10 +1270,8 @@ L(\type\()_8tap_h_tbl):
 
         sub             \s_strd,  \s_strd,  \w, lsl #1
         sub             \s_strd,  \s_strd,  #16
-.ifc \type, put
         lsl             \d_strd,  \d_strd,  #1
         sub             \d_strd,  \d_strd,  \w, lsl #1
-.endif
 81:
         vld1.16         {q8,  q9},  [\src]!
         vld1.16         {q10, q11}, [\sr2]!
@@ -1346,6 +1311,8 @@ L(\type\()_8tap_h_tbl):
         vrshl.s16       q2,  q2,  q13 // -intermediate_bits
         vmin.u16        q1,  q1,  q15
         vmin.u16        q2,  q2,  q15
+        vst1.16         {q1}, [\dst]!
+        vst1.16         {q2}, [\ds2]!
 .else
         vmovn.s32       d2,  q1
         vmovn.s32       d3,  q2
@@ -1353,9 +1320,9 @@ L(\type\()_8tap_h_tbl):
         vmovn.s32       d5,  q4
         vsub.i16        q1,  q1,  q13 // PREP_BIAS
         vsub.i16        q2,  q2,  q13 // PREP_BIAS
-.endif
         vst1.16         {q1}, [\dst, :128]!
         vst1.16         {q2}, [\ds2, :128]!
+.endif
         ble             9f
 
         vmov            q8,  q9
@@ -1398,7 +1365,6 @@ L(\type\()_8tap_v):
 
         .align 2
 L(\type\()_8tap_v_tbl):
-        .word 1280f - L(\type\()_8tap_v_tbl) + CONFIG_THUMB
         .word 640f  - L(\type\()_8tap_v_tbl) + CONFIG_THUMB
         .word 320f  - L(\type\()_8tap_v_tbl) + CONFIG_THUMB
         .word 160f  - L(\type\()_8tap_v_tbl) + CONFIG_THUMB
@@ -1575,7 +1541,6 @@ L(\type\()_8tap_v_tbl):
 1680:   // 16x8, 16x16, ...
 320:    // 32x8, 32x16, ...
 640:
-1280:
         vpush           {q4-q7}
         vld1.8          {d0}, [\my, :64]
         sub             \src, \src, \s_strd
@@ -1689,7 +1654,6 @@ L(\type\()_8tap_hv):
 
         .align 2
 L(\type\()_8tap_hv_tbl):
-        .word 1280f - L(\type\()_8tap_hv_tbl) + CONFIG_THUMB
         .word 640f  - L(\type\()_8tap_hv_tbl) + CONFIG_THUMB
         .word 320f  - L(\type\()_8tap_hv_tbl) + CONFIG_THUMB
         .word 160f  - L(\type\()_8tap_hv_tbl) + CONFIG_THUMB
@@ -1742,8 +1706,8 @@ L(\type\()_8tap_hv_tbl):
         vqmovun.s32     d4,  q2
         vmin.u16        d4,  d4,  d30
         subs            \h,  \h,  #2
-        vst1.32         {d4[0]}, [\dst, :32], \d_strd
-        vst1.32         {d4[1]}, [\ds2, :32], \d_strd
+        vst1.32         {d4[0]}, [\dst], \d_strd
+        vst1.32         {d4[1]}, [\ds2], \d_strd
         ble             0f
         vmov            d16, d18
         vmov            d17, d24
@@ -1798,8 +1762,8 @@ L(\type\()_8tap_hv_tbl):
         vqmovun.s32     d6,  q3
         vmin.u16        d6,  d6,  d30
         subs            \h,  \h,  #2
-        vst1.32         {d6[0]}, [\dst, :32], \d_strd
-        vst1.32         {d6[1]}, [\ds2, :32], \d_strd
+        vst1.32         {d6[0]}, [\dst], \d_strd
+        vst1.32         {d6[1]}, [\ds2], \d_strd
         ble             0f
         vmov            q8,  q9
         vmov            q9,  q10
@@ -1869,15 +1833,17 @@ L(\type\()_8tap_filter_2):
         vqmovun.s32     d4,  q2
         vqmovun.s32     d5,  q3
         vmin.u16        q2,  q2,  q15
+        subs            \h,  \h,  #2
+        vst1.16         {d4}, [\dst], \d_strd
+        vst1.16         {d5}, [\ds2], \d_strd
 .else
         vrshrn.i32      d4,  q2,  #6
         vrshrn.i32      d5,  q3,  #6
         vsub.i16        q2,  q2,  q13 // PREP_BIAS
-.endif
         subs            \h,  \h,  #2
-
         vst1.16         {d4}, [\dst, :64], \d_strd
         vst1.16         {d5}, [\ds2, :64], \d_strd
+.endif
         ble             0f
         vmov            d17, d19
         vmov            q9,  q12
@@ -1939,14 +1905,17 @@ L(\type\()_8tap_filter_2):
         vqmovun.s32     d4,  q2
         vqmovun.s32     d5,  q3
         vmin.u16        q2,  q2,  q15
+        subs            \h,  \h,  #2
+        vst1.16         {d4}, [\dst], \d_strd
+        vst1.16         {d5}, [\ds2], \d_strd
 .else
         vrshrn.i32      d4,  q2,  #6
         vrshrn.i32      d5,  q3,  #6
         vsub.i16        q2,  q2,  q13 // PREP_BIAS
-.endif
         subs            \h,  \h,  #2
         vst1.16         {d4}, [\dst, :64], \d_strd
         vst1.16         {d5}, [\ds2, :64], \d_strd
+.endif
         ble             0f
         vmov            d13, d15
         vmov            q7,  q8
@@ -2055,6 +2024,9 @@ L(\type\()_8tap_filter_4):
         vqmovun.s32     d7,  q14
         vmin.u16        q2,  q2,  q15
         vmin.u16        q3,  q3,  q15
+        subs            \h,  \h,  #2
+        vst1.16         {q2}, [\dst], \d_strd
+        vst1.16         {q3}, [\ds2], \d_strd
 .else
         vmov.i16        q9,  #PREP_BIAS
         vrshrn.i32      d4,  q2,  #6
@@ -2063,10 +2035,10 @@ L(\type\()_8tap_filter_4):
         vrshrn.i32      d7,  q14, #6
         vsub.i16        q2,  q2,  q9 // PREP_BIAS
         vsub.i16        q3,  q3,  q9 // PREP_BIAS
-.endif
         subs            \h,  \h,  #2
         vst1.16         {q2}, [\dst, :128], \d_strd
         vst1.16         {q3}, [\ds2, :128], \d_strd
+.endif
         ble             9f
         vmov            q8,  q10
         vmov            q9,  q11
@@ -2089,7 +2061,6 @@ L(\type\()_8tap_filter_4):
 
 880:    // 8x8, 8x16, ..., 16x8, ..., 32x8, ... hv
 640:
-1280:
         vpush           {q4-q7}
         vld1.8          {d0}, [\mx, :64]
         vld1.8          {d2}, [\my, :64]
@@ -2183,6 +2154,9 @@ L(\type\()_8tap_filter_4):
         vqmovun.s32     d7,  q14
         vmin.u16        q2,  q2,  q15
         vmin.u16        q3,  q3,  q15
+        subs            \h,  \h,  #2
+        vst1.16         {q2}, [\dst], \d_strd
+        vst1.16         {q3}, [\ds2], \d_strd
 .else
         vmov.i16        q5,  #PREP_BIAS
         vrshrn.i32      d4,  q2,  #6
@@ -2191,10 +2165,10 @@ L(\type\()_8tap_filter_4):
         vrshrn.i32      d7,  q14, #6
         vsub.i16        q2,  q2,  q5 // PREP_BIAS
         vsub.i16        q3,  q3,  q5 // PREP_BIAS
-.endif
         subs            \h,  \h,  #2
         vst1.16         {q2}, [\dst, :128], \d_strd
         vst1.16         {q3}, [\ds2, :128], \d_strd
+.endif
         ble             9f
         vmov            q4,  q6
         vmov            q5,  q7
@@ -2277,13 +2251,13 @@ function \type\()_bilin_16bpc_neon, export=1
         vdup.16         q0,  r9
         vdup.16         q2,  r10
 .ifc \type, prep
-        lsl             \d_strd, \w, #1
+        lsl             \d_strd, \d_strd, #1
 .endif
         clz             \bdmax,   \bdmax       // bitdepth_max
         clz             r9,  \w
         sub             \bdmax,   \bdmax,  #18 // intermediate_bits = clz(bitdepth_max) - 18
         cmp             \mx, #0
-        sub             r9,  r9,  #24
+        sub             r9,  r9,  #25
         rsb             r11, \bdmax, #4        // 4 - intermediate_bits
         add             r12, \bdmax, #4        // 4 + intermediate_bits
         bne             L(\type\()_bilin_h)
@@ -2312,7 +2286,6 @@ L(\type\()_bilin_h):
 
         .align 2
 L(\type\()_bilin_h_tbl):
-        .word 1280f - L(\type\()_bilin_h_tbl) + CONFIG_THUMB
         .word 640f  - L(\type\()_bilin_h_tbl) + CONFIG_THUMB
         .word 320f  - L(\type\()_bilin_h_tbl) + CONFIG_THUMB
         .word 160f  - L(\type\()_bilin_h_tbl) + CONFIG_THUMB
@@ -2338,8 +2311,8 @@ L(\type\()_bilin_h_tbl):
         vmla.i16        d16, d17, d2
         vrshl.u16       d16, d16, d30
         vrshl.u16       d16, d16, d28
-        vst1.32         {d16[0]}, [\dst, :32], \d_strd
-        vst1.32         {d16[1]}, [\ds2, :32], \d_strd
+        vst1.32         {d16[0]}, [\dst], \d_strd
+        vst1.32         {d16[1]}, [\ds2], \d_strd
         bgt             2b
         pop             {r4-r11,pc}
 .endif
@@ -2362,11 +2335,13 @@ L(\type\()_bilin_h_tbl):
         vrshl.u16       q8,  q8,  q15
 .ifc \type, put
         vrshl.u16       q8,  q8,  q14
+        vst1.16         {d16}, [\dst], \d_strd
+        vst1.16         {d17}, [\ds2], \d_strd
 .else
         vsub.i16        q8,  q8,  q14
-.endif
         vst1.16         {d16}, [\dst, :64], \d_strd
         vst1.16         {d17}, [\ds2, :64], \d_strd
+.endif
         bgt             4b
         pop             {r4-r11,pc}
 
@@ -2390,18 +2365,19 @@ L(\type\()_bilin_h_tbl):
 .ifc \type, put
         vrshl.u16       q8,  q8,  q14
         vrshl.u16       q10, q10, q14
+        vst1.16         {q8},  [\dst], \d_strd
+        vst1.16         {q10}, [\ds2], \d_strd
 .else
         vsub.i16        q8,  q8,  q14
         vsub.i16        q10, q10, q14
-.endif
         vst1.16         {q8},  [\dst, :128], \d_strd
         vst1.16         {q10}, [\ds2, :128], \d_strd
+.endif
         bgt             8b
         pop             {r4-r11,pc}
 160:
 320:
-640:
-1280:   // 16xN, 32xN, ... h
+640:    // 16xN, 32xN, ... h
         vpush           {q4-q7}
         add             \ds2,  \dst,  \d_strd
         add             \sr2,  \src,  \s_strd
@@ -2409,10 +2385,8 @@ L(\type\()_bilin_h_tbl):
 
         sub             \s_strd,  \s_strd,  \w, lsl #1
         sub             \s_strd,  \s_strd,  #16
-.ifc \type, put
         lsl             \d_strd,  \d_strd,  #1
         sub             \d_strd,  \d_strd,  \w, lsl #1
-.endif
 161:
         vld1.16         {q4}, [\src]!
         vld1.16         {q9}, [\sr2]!
@@ -2443,14 +2417,16 @@ L(\type\()_bilin_h_tbl):
         vrshl.u16       q5,  q5,  q14
         vrshl.u16       q9,  q9,  q14
         vrshl.u16       q10, q10, q14
+        vst1.16         {q4, q5},  [\dst]!
+        vst1.16         {q9, q10}, [\ds2]!
 .else
         vsub.i16        q4,  q4,  q14
         vsub.i16        q5,  q5,  q14
         vsub.i16        q9,  q9,  q14
         vsub.i16        q10, q10, q14
-.endif
         vst1.16         {q4, q5},  [\dst, :128]!
         vst1.16         {q9, q10}, [\ds2, :128]!
+.endif
         ble             9f
 
         vmov            q4,  q6
@@ -2485,7 +2461,6 @@ L(\type\()_bilin_v):
 
         .align 2
 L(\type\()_bilin_v_tbl):
-        .word 1280f - L(\type\()_bilin_v_tbl) + CONFIG_THUMB
         .word 640f  - L(\type\()_bilin_v_tbl) + CONFIG_THUMB
         .word 320f  - L(\type\()_bilin_v_tbl) + CONFIG_THUMB
         .word 160f  - L(\type\()_bilin_v_tbl) + CONFIG_THUMB
@@ -2512,8 +2487,8 @@ L(\type\()_bilin_v_tbl):
         vmul.i16        d16, d16, d4
         vmla.i16        d16, d17, d6
         vrshr.u16       d16, d16, #4
-        vst1.32         {d16[0]}, [\dst, :32]
-        vst1.32         {d16[1]}, [\ds2, :32]
+        vst1.32         {d16[0]}, [\dst]
+        vst1.32         {d16[1]}, [\ds2]
         pop             {r4-r11,pc}
 24:     // 2x4, 2x6, 2x8, ... v
         vld1.32         {d17[]}, [\sr2], \s_strd
@@ -2530,10 +2505,10 @@ L(\type\()_bilin_v_tbl):
         vmla.i16        q8,  q9,  q3
         cmp             \h,  #2
         vrshr.u16       q8,  q8,  #4
-        vst1.32         {d16[0]}, [\dst, :32], \d_strd
-        vst1.32         {d16[1]}, [\ds2, :32], \d_strd
-        vst1.32         {d17[0]}, [\dst, :32], \d_strd
-        vst1.32         {d17[1]}, [\ds2, :32], \d_strd
+        vst1.32         {d16[0]}, [\dst], \d_strd
+        vst1.32         {d16[1]}, [\ds2], \d_strd
+        vst1.32         {d17[0]}, [\dst], \d_strd
+        vst1.32         {d17[1]}, [\ds2], \d_strd
         blt             0f
         vmov            d16, d20
         beq             22b
@@ -2557,12 +2532,14 @@ L(\type\()_bilin_v_tbl):
         subs            \h,  \h,  #2
 .ifc \type, put
         vrshr.u16       q8,  q8,  #4
+        vst1.16         {d16}, [\dst], \d_strd
+        vst1.16         {d17}, [\ds2], \d_strd
 .else
         vrshl.u16       q8,  q8,  q15
         vsub.i16        q8,  q8,  q14
-.endif
         vst1.16         {d16}, [\dst, :64], \d_strd
         vst1.16         {d17}, [\ds2, :64], \d_strd
+.endif
         ble             0f
         vmov            d16, d19
         b               4b
@@ -2586,14 +2563,16 @@ L(\type\()_bilin_v_tbl):
 .ifc \type, put
         vrshr.u16       q8,  q8,  #4
         vrshr.u16       q9,  q9,  #4
+        vst1.16         {q8}, [\dst], \d_strd
+        vst1.16         {q9}, [\ds2], \d_strd
 .else
         vrshl.u16       q8,  q8,  q15
         vrshl.u16       q9,  q9,  q15
         vsub.i16        q8,  q8,  q14
         vsub.i16        q9,  q9,  q14
-.endif
         vst1.16         {q8}, [\dst, :128], \d_strd
         vst1.16         {q9}, [\ds2, :128], \d_strd
+.endif
         ble             0f
         vmov            q8,  q10
         b               8b
@@ -2603,7 +2582,6 @@ L(\type\()_bilin_v_tbl):
 160:    // 16xN, 32xN, ...
 320:
 640:
-1280:
         mov             \my, \h
 1:
         add             \ds2, \dst, \d_strd
@@ -2629,6 +2607,8 @@ L(\type\()_bilin_v_tbl):
         vrshr.u16       q9,  q9,  #4
         vrshr.u16       q10, q10, #4
         vrshr.u16       q11, q11, #4
+        vst1.16         {q8,  q9},  [\dst], \d_strd
+        vst1.16         {q10, q11}, [\ds2], \d_strd
 .else
         vrshl.u16       q8,  q8,  q15
         vrshl.u16       q9,  q9,  q15
@@ -2638,9 +2618,9 @@ L(\type\()_bilin_v_tbl):
         vsub.i16        q9,  q9,  q14
         vsub.i16        q10, q10, q14
         vsub.i16        q11, q11, q14
-.endif
         vst1.16         {q8,  q9},  [\dst, :128], \d_strd
         vst1.16         {q10, q11}, [\ds2, :128], \d_strd
+.endif
         ble             9f
         vmov            q8,  q12
         vmov            q9,  q13
@@ -2678,7 +2658,6 @@ L(\type\()_bilin_hv):
 
         .align 2
 L(\type\()_bilin_hv_tbl):
-        .word 1280f - L(\type\()_bilin_hv_tbl) + CONFIG_THUMB
         .word 640f  - L(\type\()_bilin_hv_tbl) + CONFIG_THUMB
         .word 320f  - L(\type\()_bilin_hv_tbl) + CONFIG_THUMB
         .word 160f  - L(\type\()_bilin_hv_tbl) + CONFIG_THUMB
@@ -2718,8 +2697,8 @@ L(\type\()_bilin_hv_tbl):
         vrshl.u32       q8,  q8,  q14
         vmovn.i32       d16, q8
         subs            \h,  \h,  #2
-        vst1.32         {d16[0]}, [\dst, :32], \d_strd
-        vst1.32         {d16[1]}, [\ds2, :32], \d_strd
+        vst1.32         {d16[0]}, [\dst], \d_strd
+        vst1.32         {d16[1]}, [\ds2], \d_strd
         ble             0f
         vmov            d16, d18
         b               2b
@@ -2758,14 +2737,17 @@ L(\type\()_bilin_hv_tbl):
         vrshl.u32       q11, q11, q14
         vmovn.i32       d20, q10
         vmovn.i32       d21, q11
+        subs            \h,  \h,  #2
+        vst1.16         {d20}, [\dst], \d_strd
+        vst1.16         {d21}, [\ds2], \d_strd
 .else
         vrshrn.i32      d20, q10, #4
         vrshrn.i32      d21, q11, #4
         vsub.i16        q10, q10, q14
-.endif
         subs            \h,  \h,  #2
         vst1.16         {d20}, [\dst, :64], \d_strd
         vst1.16         {d21}, [\ds2, :64], \d_strd
+.endif
         ble             0f
         vmov            d16, d19
         b               4b
@@ -2776,7 +2758,6 @@ L(\type\()_bilin_hv_tbl):
 160:
 320:
 640:
-1280:
         mov             \my, \h
 
 1:
@@ -2820,6 +2801,9 @@ L(\type\()_bilin_hv_tbl):
         vmovn.i32       d23, q12
         vmovn.i32       d16, q8
         vmovn.i32       d17, q9
+        subs            \h,  \h,  #2
+        vst1.16         {q11}, [\dst], \d_strd
+        vst1.16         {q8},  [\ds2], \d_strd
 .else
         vrshrn.i32      d22, q11, #4
         vrshrn.i32      d23, q12, #4
@@ -2827,10 +2811,10 @@ L(\type\()_bilin_hv_tbl):
         vrshrn.i32      d17, q9,  #4
         vsub.i16        q11, q11, q14
         vsub.i16        q8,  q8,  q14
-.endif
         subs            \h,  \h,  #2
         vst1.16         {q11}, [\dst, :128], \d_strd
         vst1.16         {q8},  [\ds2, :128], \d_strd
+.endif
         ble             9f
         vmov            q8,  q10
         b               2b
@@ -2852,7 +2836,7 @@ endfunc
 .endm
 
 filter_fn put,  r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10
-filter_fn prep, r0, r8, r1, r2, r3, r4, r5, r6, r7, r9, r10
+filter_fn prep, r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10
 
 .macro load_filter_ptr src
         asr             r12, \src, #10
@@ -3038,7 +3022,7 @@ function warp_affine_8x8\t\()_16bpc_neon, export=1
         sub             r2,  r2,  r3, lsl #1
         sub             r2,  r2,  r3
         sub             r2,  r2,  #6
-        movrel          r11, X(mc_warp_filter), 64*8
+        movrel          r11, X(mc_warp_filter), 3*64*8
 .ifnb \t
         lsl             r1,  r1,  #1
 .endif
@@ -3145,7 +3129,11 @@ function warp_affine_8x8\t\()_16bpc_neon, export=1
         vmov            q13, q14
         vmov            q14, q15
         subs            r10, r10, #1
+.ifb \t
+        vst1.16         {q0}, [r0], r1
+.else
         vst1.16         {q0}, [r0, :128], r1
+.endif
 
         add             r6,  r6,  r4
         bgt             1b
